@@ -1,0 +1,613 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Dashboard RSE — Sika</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,300;0,9..40,400;0,9..40,500;0,9..40,600;0,9..40,700;1,9..40,400&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+/* ─── RESET & TOKENS ─────────────────────────────────────────── */
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+:root {
+  --yellow:   #FFC500;
+  --red:      #E30613;
+  --dark:     #4A4A4A;
+  --bg:       #EFF1F5;
+  --white:    #FFFFFF;
+  --g200:     #E9ECEF;
+  --g300:     #DEE2E6;
+  --g400:     #ADB5BD;
+  --g500:     #6C757D;
+  --green:    #17A84A;
+  --r:        12px;
+  --r-sm:     8px;
+  --sh-sm:    0 1px 4px rgba(0,0,0,.07);
+  --sh-md:    0 4px 14px rgba(0,0,0,.09);
+}
+
+html, body {
+  height: 100%;
+  font-family: 'DM Sans', sans-serif;
+  background: var(--bg);
+  color: var(--dark);
+  font-size: 13px;
+}
+
+/* ─── TOPBAR ──────────────────────────────────────────────────── */
+.topbar {
+  position: sticky; top: 0; z-index: 200;
+  height: 52px;
+  background: var(--white);
+  border-bottom: 3px solid var(--yellow);
+  box-shadow: var(--sh-sm);
+  display: flex; align-items: center;
+  padding: 0 24px;
+  gap: 24px;
+}
+.logo { display: flex; align-items: center; gap: 10px; flex-shrink: 0; }
+.logo-badge {
+  background: var(--yellow);
+  font-weight: 800; font-size: 18px;
+  letter-spacing: -.5px;
+  padding: 3px 12px; border-radius: 5px;
+  color: var(--dark);
+}
+.logo-text { font-size: 12px; font-weight: 600; color: var(--g500); }
+
+.tabs { display: flex; gap: 3px; flex: 1; justify-content: center; }
+.tab {
+  padding: 6px 16px; border: none; background: transparent;
+  font-family: inherit; font-size: 12px; font-weight: 500;
+  color: var(--g500); border-radius: var(--r-sm);
+  cursor: pointer; transition: all .18s; white-space: nowrap;
+}
+.tab:hover { background: var(--bg); color: var(--dark); }
+.tab.active { background: var(--yellow); color: var(--dark); font-weight: 700; }
+
+.topbar-meta { display: flex; align-items: center; gap: 6px; font-size: 11px; color: var(--g400); flex-shrink: 0; }
+.dot-live { width: 7px; height: 7px; border-radius: 50%; background: var(--green); animation: blink 2s infinite; }
+@keyframes blink { 0%,100%{opacity:1} 50%{opacity:.3} }
+
+/* ─── FILTER BAR ─────────────────────────────────────────────── */
+.filters {
+  background: var(--white);
+  border-bottom: 1px solid var(--g200);
+  padding: 8px 24px;
+  display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
+}
+.f-label { font-size: 10px; font-weight: 700; color: var(--g400); text-transform: uppercase; letter-spacing: .8px; }
+.f-group { display: flex; align-items: center; gap: 5px; }
+.f-group + .f-group { padding-left: 12px; border-left: 1px solid var(--g200); }
+.chip {
+  padding: 4px 11px; border: 1.5px solid var(--g200);
+  background: var(--white); font-family: inherit; font-size: 11px;
+  font-weight: 500; color: var(--g500); border-radius: 16px;
+  cursor: pointer; transition: all .15s;
+}
+.chip:hover { border-color: var(--yellow); color: var(--dark); }
+.chip.on { background: var(--yellow); border-color: var(--yellow); color: var(--dark); font-weight: 700; }
+
+/* ─── LAYOUT ─────────────────────────────────────────────────── */
+.shell { padding: 14px 24px 10px; }
+
+/* ─── KPI ROW ────────────────────────────────────────────────── */
+.kpi-row {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 12px;
+  margin-bottom: 12px;
+}
+.kpi {
+  background: var(--white);
+  border-radius: var(--r);
+  padding: 12px 15px;
+  border-top: 3px solid var(--yellow);
+  box-shadow: var(--sh-sm);
+  position: relative; overflow: hidden;
+  transition: transform .2s, box-shadow .2s;
+}
+.kpi:hover { transform: translateY(-2px); box-shadow: var(--sh-md); }
+.kpi::after {
+  content: ''; position: absolute;
+  right: -14px; top: -14px;
+  width: 56px; height: 56px;
+  background: var(--yellow); opacity: .07;
+  border-radius: 50%;
+}
+.kpi-lbl { font-size: 10px; font-weight: 700; color: var(--g400); text-transform: uppercase; letter-spacing: .7px; margin-bottom: 4px; }
+.kpi-val { font-size: 24px; font-weight: 700; font-family: 'DM Mono', monospace; line-height: 1; margin-bottom: 6px; }
+.kpi-d { display: flex; align-items: center; gap: 5px; }
+.badge { padding: 2px 7px; border-radius: 10px; font-size: 10px; font-weight: 700; }
+.badge.up   { background: #E5F8ED; color: #0F7A37; }
+.badge.down { background: #FDECEA; color: #C0120F; }
+.kpi-vs { font-size: 10px; color: var(--g400); }
+
+/* ─── CARD ───────────────────────────────────────────────────── */
+.card {
+  background: var(--white);
+  border-radius: var(--r);
+  padding: 14px 16px;
+  box-shadow: var(--sh-sm);
+}
+.card-head {
+  display: flex; align-items: flex-start;
+  justify-content: space-between;
+  margin-bottom: 10px;
+}
+.card-title { font-size: 12px; font-weight: 700; color: var(--dark); }
+.card-sub   { font-size: 10px; color: var(--g400); margin-top: 2px; }
+.cb-lbl { font-size: 9px; font-weight: 700; padding: 2px 8px; border-radius: 8px; background: #FFF8E1; color: #9A6E00; text-transform: uppercase; letter-spacing: .5px; white-space: nowrap; }
+
+/* ─── CHART WRAPPERS — alturas fijas para laptop ─────────────── */
+.ch { position: relative; width: 100%; }
+.ch-xl  { height: 190px; }  /* gráfico combinado principal        */
+.ch-md  { height: 165px; }  /* anillos, sector, ODS               */
+.ch-sm  { height: 145px; }  /* sede (solo 3 barras)               */
+.ch-lg  { height: 210px; }  /* áreas (8 categorías horizontales)  */
+.ch-don { height: 150px; }  /* donuts par                         */
+
+/* ─── PAGES ──────────────────────────────────────────────────── */
+.page { display: none; }
+.page.on { display: block; }
+
+/* ─── PAGE 1 ─────────────────────────────────────────────────── */
+.p1-grid {
+  display: grid;
+  grid-template-columns: 3fr 2fr;
+  gap: 12px;
+}
+
+/* ─── PAGE 2 ─────────────────────────────────────────────────── */
+.p2-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.p2-full { grid-column: 1 / 3; }
+.donut-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+
+/* ─── LEGEND ─────────────────────────────────────────────────── */
+.leg { display: flex; gap: 10px; flex-wrap: wrap; }
+.leg-i { display: flex; align-items: center; gap: 4px; font-size: 10px; color: var(--g500); }
+.leg-dot  { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
+.leg-line { width: 12px; height: 3px; border-radius: 2px; flex-shrink: 0; }
+
+/* ─── PAGE HEADER ────────────────────────────────────────────── */
+.page-hdr { margin-bottom: 10px; }
+.page-hdr h2 { font-size: 14px; font-weight: 700; }
+.page-hdr p  { font-size: 11px; color: var(--g400); margin-top: 2px; }
+
+/* ─── TABLE ──────────────────────────────────────────────────── */
+.tbl-wrap { overflow-x: auto; }
+table { width: 100%; border-collapse: collapse; }
+thead th {
+  background: var(--dark); color: var(--white);
+  padding: 8px 12px; text-align: left;
+  font-size: 10px; font-weight: 600;
+  letter-spacing: .5px; text-transform: uppercase;
+}
+thead th:first-child { border-radius: 6px 0 0 0; }
+thead th:last-child  { border-radius: 0 6px 0 0; }
+tbody tr { border-bottom: 1px solid var(--g200); transition: background .12s; }
+tbody tr:hover { background: #FFFDF0; }
+tbody td { padding: 8px 12px; font-size: 12px; }
+.bv { background: #E5F8ED; color: #0F7A37; padding: 2px 8px; border-radius: 9px; font-size: 10px; font-weight: 600; }
+.bd { background: #FFF8E1; color: #9A6E00; padding: 2px 8px; border-radius: 9px; font-size: 10px; font-weight: 600; }
+.st { background: var(--bg); color: var(--dark); padding: 2px 7px; border-radius: 5px; font-size: 10px; font-weight: 600; }
+.mono { font-family: 'DM Mono', monospace; font-size: 12px; }
+.hbar { display: flex; align-items: center; gap: 8px; }
+.htrack { flex: 1; height: 5px; background: var(--g200); border-radius: 3px; overflow: hidden; }
+.hfill  { height: 100%; background: var(--yellow); border-radius: 3px; }
+
+/* ─── EXPORT BTN ─────────────────────────────────────────────── */
+.btn-exp {
+  display: flex; align-items: center; gap: 5px;
+  padding: 6px 13px; background: var(--yellow); border: none;
+  border-radius: var(--r-sm); font-family: inherit;
+  font-size: 11px; font-weight: 700; color: var(--dark);
+  cursor: pointer; transition: all .15s; white-space: nowrap;
+}
+.btn-exp:hover { background: #e6b000; transform: translateY(-1px); }
+
+/* ─── FOOTER ─────────────────────────────────────────────────── */
+.foot { display: flex; align-items: center; justify-content: center; gap: 5px; padding: 8px; }
+.pi { width: 6px; height: 6px; border-radius: 3px; background: var(--g300); transition: all .2s; }
+.pi.on { width: 18px; background: var(--yellow); }
+.wm { text-align: center; padding-bottom: 8px; font-size: 9px; color: var(--g300); letter-spacing: .5px; }
+
+/* ─── ANIMATIONS ─────────────────────────────────────────────── */
+@keyframes fadeUp { from{ opacity:0; transform:translateY(8px) } to{ opacity:1; transform:none } }
+.kpi { animation: fadeUp .28s ease both; }
+.kpi:nth-child(1){animation-delay:.04s}
+.kpi:nth-child(2){animation-delay:.08s}
+.kpi:nth-child(3){animation-delay:.12s}
+.kpi:nth-child(4){animation-delay:.16s}
+.card { animation: fadeUp .28s ease .08s both; }
+</style>
+</head>
+<body>
+
+<!-- TOPBAR -->
+<div class="topbar">
+  <div class="logo">
+    <div class="logo-badge">SIKA</div>
+    <div>
+      <div style="font-size:13px;font-weight:700;">Dashboard RSE</div>
+      <div class="logo-text">Responsabilidad Social Empresarial</div>
+    </div>
+  </div>
+
+  <div class="tabs">
+    <button class="tab active" onclick="goPage('p1',this)">📊 Resumen Ejecutivo</button>
+    <button class="tab" onclick="goPage('p2',this)">👥 Cultura y Participación</button>
+    <button class="tab" onclick="goPage('p3',this)">📋 Detalle Operativo</button>
+  </div>
+
+  <div class="topbar-meta">
+    <div class="dot-live"></div>
+    Feb 2025
+  </div>
+</div>
+
+<!-- FILTERS -->
+<div class="filters">
+  <span class="f-label">Filtros</span>
+  <div class="f-group">
+    <span class="f-label">Año</span>
+    <button class="chip" onclick="sl(this,'yr')">Todos</button>
+    <button class="chip on" onclick="sl(this,'yr')">2025</button>
+    <button class="chip" onclick="sl(this,'yr')">2026</button>
+  </div>
+  <div class="f-group">
+    <span class="f-label">Mes</span>
+    <button class="chip on" onclick="sl(this,'ms')">Todos</button>
+    <button class="chip" onclick="sl(this,'ms')">Ene–Mar</button>
+    <button class="chip" onclick="sl(this,'ms')">Abr–Jun</button>
+    <button class="chip" onclick="sl(this,'ms')">Jul–Sep</button>
+    <button class="chip" onclick="sl(this,'ms')">Oct–Dic</button>
+  </div>
+  <div class="f-group">
+    <span class="f-label">Tipo</span>
+    <button class="chip on" onclick="sl(this,'tp')">Todas</button>
+    <button class="chip" onclick="sl(this,'tp')">Voluntariado</button>
+    <button class="chip" onclick="sl(this,'tp')">Donación</button>
+  </div>
+  <div class="f-group">
+    <span class="f-label">Sede</span>
+    <button class="chip on" onclick="sl(this,'sd')">Todas</button>
+    <button class="chip" onclick="sl(this,'sd')">Sika</button>
+    <button class="chip" onclick="sl(this,'sd')">Chema</button>
+    <button class="chip" onclick="sl(this,'sd')">MBCC</button>
+  </div>
+</div>
+
+<!-- MAIN -->
+<div class="shell">
+
+  <!-- KPIs -->
+  <div class="kpi-row">
+    <div class="kpi">
+      <div class="kpi-lbl">Total Voluntarios</div>
+      <div class="kpi-val">342</div>
+      <div class="kpi-d"><span class="badge up">▲ 18.3%</span><span class="kpi-vs">vs año anterior</span></div>
+    </div>
+    <div class="kpi">
+      <div class="kpi-lbl">Horas de Voluntariado</div>
+      <div class="kpi-val">4,816</div>
+      <div class="kpi-d"><span class="badge up">▲ 22.1%</span><span class="kpi-vs">vs año anterior</span></div>
+    </div>
+    <div class="kpi">
+      <div class="kpi-lbl">Nro de Beneficiarios</div>
+      <div class="kpi-val">12,540</div>
+      <div class="kpi-d"><span class="badge up">▲ 31.5%</span><span class="kpi-vs">vs año anterior</span></div>
+    </div>
+    <div class="kpi">
+      <div class="kpi-lbl">Nro de Iniciativas</div>
+      <div class="kpi-val">47</div>
+      <div class="kpi-d"><span class="badge down">▼ 4.1%</span><span class="kpi-vs">vs año anterior</span></div>
+    </div>
+  </div>
+
+  <!-- ══ PAGE 1 ══ -->
+  <div class="page on" id="p1">
+    <div class="page-hdr">
+      <h2>Resumen Ejecutivo</h2>
+      <p>Volumen de impacto, evolución temporal y alineación estratégica — Gerencia RRHH</p>
+    </div>
+    <div class="p1-grid">
+
+      <!-- Fila 1 col 1: Combinado -->
+      <div class="card">
+        <div class="card-head">
+          <div><div class="card-title">Evolución: Horas y Beneficiarios</div><div class="card-sub">Tendencia mensual 2025</div></div>
+          <div class="leg">
+            <div class="leg-i"><div class="leg-dot" style="background:#FFC500"></div>Beneficiarios</div>
+            <div class="leg-i"><div class="leg-line" style="background:#E30613"></div>Horas</div>
+          </div>
+        </div>
+        <div class="ch ch-xl"><canvas id="cEvol"></canvas></div>
+      </div>
+
+      <!-- Fila 1 col 2: Anillo tipo -->
+      <div class="card">
+        <div class="card-head">
+          <div><div class="card-title">Iniciativas por Tipo</div><div class="card-sub">Voluntariado vs Donación</div></div>
+          <span class="cb-lbl">2025</span>
+        </div>
+        <div class="ch ch-xl"><canvas id="cTipo"></canvas></div>
+      </div>
+
+      <!-- Fila 2 col 1: ODS -->
+      <div class="card">
+        <div class="card-head">
+          <div><div class="card-title">Beneficiarios por ODS</div><div class="card-sub">Top 5 Objetivos de Desarrollo Sostenible</div></div>
+        </div>
+        <div class="ch ch-md"><canvas id="cODS"></canvas></div>
+      </div>
+
+      <!-- Fila 2 col 2: Sector -->
+      <div class="card">
+        <div class="card-head">
+          <div><div class="card-title">Beneficiarios por Sector Social</div><div class="card-sub">Clasificación por área de impacto</div></div>
+        </div>
+        <div class="ch ch-md"><canvas id="cSector"></canvas></div>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- ══ PAGE 2 ══ -->
+  <div class="page" id="p2">
+    <div class="page-hdr">
+      <h2>Cultura y Participación</h2>
+      <p>Análisis de engagement por sede, área y demografía — Coordinadora RSE</p>
+    </div>
+    <div class="p2-grid">
+
+      <!-- Sede: ancho completo -->
+      <div class="card p2-full">
+        <div class="card-head">
+          <div><div class="card-title">Voluntarios y Horas por Sede</div><div class="card-sub">Comparativo entre unidades de negocio</div></div>
+          <div class="leg">
+            <div class="leg-i"><div class="leg-dot" style="background:#FFC500"></div>Voluntarios</div>
+            <div class="leg-i"><div class="leg-line" style="background:#4A4A4A"></div>Horas Totales</div>
+          </div>
+        </div>
+        <div class="ch ch-sm"><canvas id="cSede"></canvas></div>
+      </div>
+
+      <!-- Áreas -->
+      <div class="card">
+        <div class="card-head">
+          <div><div class="card-title">Top Áreas con Mayor Participación</div><div class="card-sub">Ranking por número de voluntarios</div></div>
+        </div>
+        <div class="ch ch-lg"><canvas id="cAreas"></canvas></div>
+      </div>
+
+      <!-- Dos donuts -->
+      <div class="card">
+        <div class="donut-pair">
+          <div>
+            <div style="margin-bottom:8px;">
+              <div class="card-title">Tipo de Personal</div>
+              <div class="card-sub">Empleados vs Practicantes</div>
+            </div>
+            <div class="ch ch-don"><canvas id="cPersonal"></canvas></div>
+          </div>
+          <div>
+            <div style="margin-bottom:8px;">
+              <div class="card-title">Distribución por Género</div>
+              <div class="card-sub">Composición de voluntarios</div>
+            </div>
+            <div class="ch ch-don"><canvas id="cGenero"></canvas></div>
+          </div>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- ══ PAGE 3 ══ -->
+  <div class="page" id="p3">
+    <div class="page-hdr">
+      <h2>Detalle Operativo</h2>
+      <p>Auditoría y exportación de iniciativas — Datos completos por proyecto</p>
+    </div>
+    <div class="card">
+      <div class="card-head">
+        <div><div class="card-title">Detalle por Iniciativa</div><div class="card-sub">47 iniciativas ejecutadas · 2025</div></div>
+        <button class="btn-exp" onclick="exportCSV()">⬇ Exportar Excel</button>
+      </div>
+      <div class="tbl-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Código</th><th>Iniciativa</th><th>Tipo</th><th>Sede</th>
+              <th>Beneficiarios</th><th>Voluntarios</th><th>Horas Vol.</th>
+            </tr>
+          </thead>
+          <tbody id="tBody"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+</div><!-- /shell -->
+
+<div class="foot">
+  <div class="pi on" id="pi1"></div>
+  <div class="pi" id="pi2"></div>
+  <div class="pi" id="pi3"></div>
+</div>
+<div class="wm">SIKA RSE Dashboard · Previsualización Power BI · 2025</div>
+
+<script>
+// ─── DATA ──────────────────────────────────────────────────────
+const MES = ['Ene','Feb','Mar','Abr','May','Jun','Jul','Ago','Sep','Oct','Nov','Dic'];
+const D = {
+  evol: {
+    ben:[820,940,1100,1050,1380,1200,980,1150,1340,1260,820,500],
+    hrs:[280,320,410,390,520,480,370,440,510,490,310,210]
+  },
+  tipo: {Voluntariado:34,Donación:13},
+  ods:[
+    {l:'ODS 4 · Educación',v:3840},{l:'ODS 3 · Salud',v:2910},
+    {l:'ODS 1 · Pobreza',v:2480},{l:'ODS 11 · Ciudades',v:1850},{l:'ODS 13 · Clima',v:1460}
+  ],
+  sector:{Social:5200,Education:3840,Environmental:1960,Health:1540},
+  sede:{lbl:['Sika','Chema','MBCC'],vol:[184,102,56],hrs:[2640,1460,716]},
+  areas:[
+    {a:'Operaciones',v:78},{a:'Comercial',v:64},{a:'RRHH',v:52},
+    {a:'Finanzas',v:44},{a:'Logística',v:38},{a:'Marketing',v:34},{a:'TI',v:22},{a:'Legal',v:10}
+  ],
+  personal:{Empleados:298,Practicantes:44},
+  genero:{Masculino:194,Femenino:148}
+};
+const TABLE=[
+  {cod:'RSE-001',n:'Pintando Escuelas Ventanilla', t:'Voluntariado',s:'Sika', b:420, v:48,h:576},
+  {cod:'RSE-002',n:'Donación Canastas Navidad',    t:'Donación',   s:'Chema',b:680, v:12,h:96 },
+  {cod:'RSE-003',n:'Campaña Árbol Sostenible',     t:'Voluntariado',s:'MBCC', b:200, v:35,h:385},
+  {cod:'RSE-004',n:'Charlas Nutrición Escolar',    t:'Voluntariado',s:'Sika', b:560, v:42,h:504},
+  {cod:'RSE-005',n:'Donación Útiles Escolares',    t:'Donación',   s:'Sika', b:830, v:8, h:48 },
+  {cod:'RSE-006',n:'Maratón Solidaria 5K',         t:'Voluntariado',s:'Chema',b:1200,v:94,h:940},
+  {cod:'RSE-007',n:'Reforestación Bosque Seco',    t:'Voluntariado',s:'MBCC', b:150, v:27,h:270},
+  {cod:'RSE-008',n:'Taller Emprendimiento Mujer',  t:'Voluntariado',s:'Sika', b:180, v:22,h:264},
+  {cod:'RSE-009',n:'Banco de Alimentos Q2',        t:'Donación',   s:'Chema',b:750, v:18,h:144},
+  {cod:'RSE-010',n:'Limpieza de Playa Chorrillos', t:'Voluntariado',s:'Sika', b:320, v:55,h:440},
+  {cod:'RSE-011',n:'Capacitación Técnica Jóvenes', t:'Voluntariado',s:'MBCC', b:95,  v:14,h:168},
+  {cod:'RSE-012',n:'Donación Equipos Médicos',     t:'Donación',   s:'Sika', b:1800,v:6, h:36 },
+];
+
+// ─── CHART SETUP ───────────────────────────────────────────────
+Chart.defaults.font.family = "'DM Sans', sans-serif";
+Chart.defaults.font.size   = 11;
+Chart.defaults.color       = '#6C757D';
+
+const Y='#FFC500', R='#E30613', K='#4A4A4A';
+
+// maintainAspectRatio: false es ESENCIAL para que el wrapper CSS controle las alturas
+const BASE = { responsive:true, maintainAspectRatio:false, animation:{duration:550,easing:'easeOutQuart'} };
+
+// 1. Evolución
+new Chart('cEvol',{type:'bar',
+  data:{labels:MES,datasets:[
+    {type:'bar',label:'Beneficiarios',data:D.evol.ben,backgroundColor:Y+'BB',borderColor:Y,
+     borderWidth:1.5,borderRadius:4,yAxisID:'y'},
+    {type:'line',label:'Horas',data:D.evol.hrs,borderColor:R,borderWidth:2,
+     pointBackgroundColor:R,pointRadius:3,pointHoverRadius:5,tension:0.4,fill:false,yAxisID:'y1'}
+  ]},
+  options:{...BASE,
+    plugins:{legend:{display:false},tooltip:{mode:'index'}},
+    scales:{
+      x:{grid:{display:false},ticks:{font:{size:10}}},
+      y:{grid:{color:'#E9ECEF'},ticks:{font:{size:10}},title:{display:true,text:'Beneficiarios',font:{size:9}}},
+      y1:{position:'right',grid:{display:false},ticks:{font:{size:10}},title:{display:true,text:'Horas',font:{size:9}}}
+    }}
+});
+
+// 2. Tipo donut
+new Chart('cTipo',{type:'doughnut',
+  data:{labels:Object.keys(D.tipo),datasets:[{data:Object.values(D.tipo),backgroundColor:[Y,R],borderWidth:0,hoverOffset:6}]},
+  options:{...BASE,cutout:'65%',
+    plugins:{legend:{position:'bottom',labels:{font:{size:10},padding:12,usePointStyle:true,boxWidth:8}},
+             tooltip:{callbacks:{label:c=>` ${c.label}: ${c.raw} iniciativas`}}}}
+});
+
+// 3. ODS horizontal
+new Chart('cODS',{type:'bar',
+  data:{labels:D.ods.map(d=>d.l),datasets:[{data:D.ods.map(d=>d.v),
+    backgroundColor:[Y,Y+'CC',Y+'99',Y+'77',Y+'55'],borderRadius:4,borderSkipped:false}]},
+  options:{...BASE,indexAxis:'y',
+    plugins:{legend:{display:false},tooltip:{callbacks:{label:c=>` ${c.raw.toLocaleString()} beneficiarios`}}},
+    scales:{x:{grid:{color:'#E9ECEF'},ticks:{font:{size:10}}},y:{grid:{display:false},ticks:{font:{size:10}}}}}
+});
+
+// 4. Sector vertical
+new Chart('cSector',{type:'bar',
+  data:{labels:Object.keys(D.sector),datasets:[{data:Object.values(D.sector),
+    backgroundColor:[R,Y,K,'#7B8FAB'],borderRadius:5,borderSkipped:false}]},
+  options:{...BASE,
+    plugins:{legend:{display:false}},
+    scales:{x:{grid:{display:false},ticks:{font:{size:10}}},y:{grid:{color:'#E9ECEF'},ticks:{font:{size:10}}}}}
+});
+
+// 5. Sede combinado
+new Chart('cSede',{type:'bar',
+  data:{labels:D.sede.lbl,datasets:[
+    {type:'bar', label:'Voluntarios',data:D.sede.vol,backgroundColor:Y,borderRadius:5,yAxisID:'y'},
+    {type:'line',label:'Horas',      data:D.sede.hrs,borderColor:K,borderWidth:2.5,
+     pointBackgroundColor:K,pointRadius:5,tension:0.3,yAxisID:'y1'}
+  ]},
+  options:{...BASE,
+    plugins:{legend:{display:false}},
+    scales:{
+      x:{grid:{display:false}},
+      y:{grid:{color:'#E9ECEF'},title:{display:true,text:'Voluntarios',font:{size:9}}},
+      y1:{position:'right',grid:{display:false},title:{display:true,text:'Horas',font:{size:9}}}
+    }}
+});
+
+// 6. Áreas horizontal
+new Chart('cAreas',{type:'bar',
+  data:{labels:D.areas.map(d=>d.a),datasets:[{data:D.areas.map(d=>d.v),
+    backgroundColor:D.areas.map((_,i)=>Y+Math.round(255-i*24).toString(16).padStart(2,'0')),
+    borderRadius:4,borderSkipped:false}]},
+  options:{...BASE,indexAxis:'y',
+    plugins:{legend:{display:false}},
+    scales:{x:{grid:{color:'#E9ECEF'},ticks:{font:{size:10}}},y:{grid:{display:false},ticks:{font:{size:10}}}}}
+});
+
+// 7. Personal donut
+new Chart('cPersonal',{type:'doughnut',
+  data:{labels:Object.keys(D.personal),datasets:[{data:Object.values(D.personal),backgroundColor:[Y,K],borderWidth:0,hoverOffset:5}]},
+  options:{...BASE,cutout:'60%',
+    plugins:{legend:{position:'bottom',labels:{font:{size:10},padding:9,usePointStyle:true,boxWidth:7}}}}
+});
+
+// 8. Género donut
+new Chart('cGenero',{type:'doughnut',
+  data:{labels:Object.keys(D.genero),datasets:[{data:Object.values(D.genero),backgroundColor:[R,Y],borderWidth:0,hoverOffset:5}]},
+  options:{...BASE,cutout:'60%',
+    plugins:{legend:{position:'bottom',labels:{font:{size:10},padding:9,usePointStyle:true,boxWidth:7}}}}
+});
+
+// ─── TABLE ─────────────────────────────────────────────────────
+const maxH=Math.max(...TABLE.map(r=>r.h));
+document.getElementById('tBody').innerHTML=TABLE.map(r=>`
+  <tr>
+    <td><span class="mono" style="color:#ADB5BD;font-size:11px;">${r.cod}</span></td>
+    <td style="font-weight:500;">${r.n}</td>
+    <td><span class="${r.t==='Voluntariado'?'bv':'bd'}">${r.t}</span></td>
+    <td><span class="st">${r.s}</span></td>
+    <td class="mono">${r.b.toLocaleString()}</td>
+    <td class="mono">${r.v}</td>
+    <td><div class="hbar"><span class="mono" style="font-size:11px;min-width:28px;">${r.h}</span>
+      <div class="htrack"><div class="hfill" style="width:${Math.round(r.h/maxH*100)}%"></div></div></div></td>
+  </tr>`).join('');
+
+// ─── NAVIGATION ────────────────────────────────────────────────
+function goPage(id,btn){
+  document.querySelectorAll('.page').forEach(p=>p.classList.remove('on'));
+  document.querySelectorAll('.tab').forEach(b=>b.classList.remove('active'));
+  document.getElementById(id).classList.add('on');
+  btn.classList.add('active');
+  const n=id.replace('p','');
+  ['1','2','3'].forEach(i=>document.getElementById('pi'+i).classList.toggle('on',i===n));
+}
+
+// ─── SLICERS ───────────────────────────────────────────────────
+function sl(btn,grp){
+  btn.closest('.f-group').querySelectorAll('.chip').forEach(b=>b.classList.remove('on'));
+  btn.classList.add('on');
+}
+
+// ─── EXPORT ────────────────────────────────────────────────────
+function exportCSV(){
+  const h=['Código','Iniciativa','Tipo','Sede','Beneficiarios','Voluntarios','Horas Voluntariado'];
+  const rows=TABLE.map(r=>[r.cod,r.n,r.t,r.s,r.b,r.v,r.h]);
+  const csv=[h,...rows].map(r=>r.join(',')).join('\n');
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(new Blob(['\uFEFF'+csv],{type:'text/csv;charset=utf-8;'}));
+  a.download='RSE_Sika_2025.csv';a.click();
+}
+</script>
+</body>
+</html>
